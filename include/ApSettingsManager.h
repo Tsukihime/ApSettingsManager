@@ -27,7 +27,7 @@ public:
         bool noApOnStart = false
     );
 
-    bool connectToWiFi();
+    void connectToWiFi();
     void startAccessPoint();
     void handle();
 
@@ -53,7 +53,23 @@ private:
     String apPassword;
     unsigned long apStartTime;
     unsigned long apTimeout;
+
+    enum class WiFiState {
+        IDLE,
+        CONNECTING,
+        CONNECTED,
+        RETRY_WAIT,
+        AP_MODE
+    };
+
+    WiFiState wifiState = WiFiState::IDLE;
+    unsigned long wifiStateTime = 0;
+    bool fallbackToApOnFailure = false;
+
+    static constexpr unsigned long WIFI_CONNECT_TIMEOUT = 15000;
     static constexpr unsigned long WIFI_CHECK_INTERVAL = 30000;
+
+    void handleConnectionFailure();
 
     String customValues;
 

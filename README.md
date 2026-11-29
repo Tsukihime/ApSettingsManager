@@ -4,13 +4,13 @@
 
 ## Features
 
-- **Wi-Fi Connectivity**: Automatically connects to a saved Wi-Fi network or creates an access point (AP) if connection fails.
+- **Wi-Fi Connectivity**: Automatically connects to a saved Wi-Fi network or creates an access point (AP) if the initial connection fails. Connection attempts and automatic retries are handled without waiting in `handle()`. Startup does not wait for Wi-Fi association.
 - **Web Interface**: Offers a responsive interface for selecting Wi-Fi networks, entering credentials, and managing custom parameters.
 - **Network Scanning**: Displays available Wi-Fi networks with signal strength (RSSI).
 - **Persistent Storage**: Uses the `Preferences` library to store Wi-Fi credentials and custom parameters in non-volatile memory.
 - **Custom Parameters**: Supports user-defined parameters via JSON, with customizable input types (e.g., `text`, `password`, `number`) and default values.
 - **Log Output**: Enables real-time log display through JSON data in the web interface.
-- **Timeout and Reboot**: Reboots the device if no clients connect to the access point within a specified timeout.
+- **Timeout and Reboot**: Reboots the device if the AP timeout has elapsed since AP startup and no clients are connected. A timeout of `0` disables this reboot.
 - **Compressed Web Interface**: Embeds a gzip-compressed HTML interface to optimize storage.
 
 ## Dependencies
@@ -58,10 +58,24 @@ void setup() {
 }
 
 void loop() {
-  // Handle web server and DNS requests
+  // Handle Wi-Fi connection state and DNS requests
   apSettings.handle();
 }
 ```
+
+### Wi-Fi startup and reconnection
+
+`begin(apSsid, apPassword, apTimeout, noApOnStart)` starts Wi-Fi without waiting for the router connection to complete:
+
+```cpp
+apSettings.begin("EnergyMonitor", "", 0, false);
+```
+
+Call `handle()` regularly in `loop()`. A router attempt has a 15-second timeout; after a lost connection or failed retry, another attempt starts after 30 seconds. The initial failure starts the configuration AP unless `noApOnStart` is true. No saved SSID skips the initial connection wait. Once the AP has started, automatic STA retries stop. A manually started AP behaves the same way.
+
+`connectToWiFi()` starts an asynchronous STA attempt and returns `void` (previously it returned a synchronous `bool`). There is no blocking connection-wait method. Use `WiFi.status() == WL_CONNECTED` before operations that require a router (e.g. MQTT), both at startup and during normal operation. Individual Wi-Fi API calls may still take a short time to complete.
+
+`startAccessPoint()` explicitly selects AP-only mode. A zero AP timeout allows the AP to stay active indefinitely (unless another operation restarts the device or changes its mode).
 
 ### Adding Custom Parameters
 
