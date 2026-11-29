@@ -67,7 +67,7 @@ void ApSettingsManager::handle() {
     static unsigned long lastWiFiCheck = 0;
     if (WiFi.getMode() == WIFI_AP || WiFi.getMode() == WIFI_AP_STA) {
         dnsServer.processNextRequest();
-        if (apStartTime > 0 && WiFi.softAPgetStationNum() == 0 && millis() - apStartTime > apTimeout) {
+        if (apTimeout > 0 && apStartTime > 0 && WiFi.softAPgetStationNum() == 0 && millis() - apStartTime > apTimeout) {
             Serial.println("Nobody connected to the access point for the timeout period, rebooting...");
             ESP.restart();
         }
