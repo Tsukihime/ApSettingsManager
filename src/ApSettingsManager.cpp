@@ -47,6 +47,17 @@ void ApSettingsManager::connectToWiFi() {
     wifiState = WiFiState::CONNECTING;
     wifiStateTime = millis();
 
+    bool wifiStopped = false;
+    if (wifiSsid.length() != 0) {
+        if (WiFi.getMode() != WIFI_OFF) {
+            Serial.println("Restarting Wi-Fi before connecting");
+        }
+        wifiStopped = WiFi.mode(WIFI_OFF);
+        if (!wifiStopped) {
+            Serial.println("Failed to switch Wi-Fi off");
+        }
+    }
+
     if (!WiFi.mode(WIFI_STA)) {
         handleConnectionFailure();
         return;
@@ -54,7 +65,9 @@ void ApSettingsManager::connectToWiFi() {
 
     // The state machine owns retries; do not run a competing auto-reconnect.
     WiFi.setAutoReconnect(false);
-    WiFi.disconnect();
+    if (!wifiStopped) {
+        WiFi.disconnect(false, false);
+    }
 
     // No saved network: there is no reason to wait for a connection timeout.
     if (wifiSsid.length() == 0) {
@@ -66,8 +79,14 @@ void ApSettingsManager::connectToWiFi() {
     wifiStateTime = millis();
 }
 
+void ApSettingsManager::handleConnectionSuccess() {
+    Serial.println("Connected! IP: " + WiFi.localIP().toString());
+    fallbackToApOnFailure = false;
+    wifiState = WiFiState::CONNECTED;
+}
+
 void ApSettingsManager::handleConnectionFailure() {
-    Serial.println("Failed to connect to Wi-Fi");
+    Serial.printf("Failed to connect to Wi-Fi (status %d)\n", static_cast<int>(WiFi.status()));
 
     const bool startAp = fallbackToApOnFailure;
     fallbackToApOnFailure = false;
@@ -75,7 +94,6 @@ void ApSettingsManager::handleConnectionFailure() {
     if (startAp) {
         startAccessPoint();
     } else {
-        WiFi.disconnect();
         wifiState = WiFiState::RETRY_WAIT;
         wifiStateTime = millis();
     }
@@ -89,7 +107,7 @@ void ApSettingsManager::startAccessPoint() {
         dnsServer.stop();
     }
 
-    WiFi.disconnect();
+    WiFi.disconnect(false, false);
     if (!WiFi.mode(WIFI_AP) || !WiFi.softAP(apSsid.c_str(), apPassword.c_str())) {
         Serial.println("Failed to start access point");
         wifiState = WiFiState::RETRY_WAIT;
@@ -112,9 +130,7 @@ void ApSettingsManager::handle() {
 
         case WiFiState::CONNECTING:
             if (WiFi.status() == WL_CONNECTED) {
-                Serial.println("Connected! IP: " + WiFi.localIP().toString());
-                fallbackToApOnFailure = false;
-                wifiState = WiFiState::CONNECTED;
+                handleConnectionSuccess();
             } else if (now - wifiStateTime >= WIFI_CONNECT_TIMEOUT) {
                 handleConnectionFailure();
             }
@@ -129,7 +145,9 @@ void ApSettingsManager::handle() {
             break;
 
         case WiFiState::RETRY_WAIT:
-            if (now - wifiStateTime >= WIFI_CHECK_INTERVAL) {
+            if (WiFi.status() == WL_CONNECTED) {
+                handleConnectionSuccess();
+            } else if (now - wifiStateTime >= WIFI_CHECK_INTERVAL) {
                 connectToWiFi();
             }
             break;

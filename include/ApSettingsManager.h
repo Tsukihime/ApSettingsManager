@@ -69,6 +69,7 @@ private:
     static constexpr unsigned long WIFI_CONNECT_TIMEOUT = 15000;
     static constexpr unsigned long WIFI_CHECK_INTERVAL = 30000;
 
+    void handleConnectionSuccess();
     void handleConnectionFailure();
 
     String customValues;

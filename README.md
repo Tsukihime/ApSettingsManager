@@ -71,7 +71,7 @@ void loop() {
 apSettings.begin("EnergyMonitor", "", 0, false);
 ```
 
-Call `handle()` regularly in `loop()`. A router attempt has a 15-second timeout; after a lost connection or failed retry, another attempt starts after 30 seconds. The initial failure starts the configuration AP unless `noApOnStart` is true. No saved SSID skips the initial connection wait. Once the AP has started, automatic STA retries stop. A manually started AP behaves the same way.
+Call `handle()` regularly in `loop()`. After a lost connection or 15 seconds without an IP address, the manager schedules another attempt in 30 seconds and accepts connections that complete during that wait. Each connection attempt with a saved SSID switches Wi-Fi off before enabling station mode. The initial failure starts the configuration AP unless `noApOnStart` is true. No saved SSID skips the initial connection wait. Once the AP has started, automatic STA retries stop. A manually started AP behaves the same way.
 
 `connectToWiFi()` starts an asynchronous STA attempt and returns `void` (previously it returned a synchronous `bool`). There is no blocking connection-wait method. Use `WiFi.status() == WL_CONNECTED` before operations that require a router (e.g. MQTT), both at startup and during normal operation. Individual Wi-Fi API calls may still take a short time to complete.
 
